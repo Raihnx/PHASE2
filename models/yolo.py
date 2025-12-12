@@ -50,6 +50,8 @@ from models.common import (
     Proto,
 )
 from models.experimental import MixConv2d
+from models.PEA import PEA
+
 from utils.autoanchor import check_anchor_order
 from utils.general import LOGGER, check_version, check_yaml, colorstr, make_divisible, print_args
 from utils.plots import feature_visualization

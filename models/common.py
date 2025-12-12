@@ -22,6 +22,9 @@ import torch.nn as nn
 from PIL import Image
 from torch.cuda import amp
 
+from models.PEA import PEA
+
+
 # Import 'ultralytics' package or install if missing
 try:
     import ultralytics
@@ -226,22 +229,26 @@ class CrossConv(nn.Module):
 
 
 class C3(nn.Module):
-    """Implements a CSP Bottleneck module with three convolutions for enhanced feature extraction in neural networks."""
-
     def __init__(self, c1, c2, n=1, shortcut=True, g=1, e=0.5):
-        """Initializes C3 module with options for channel count, bottleneck repetition, shortcut usage, group
-        convolutions, and expansion.
-        """
         super().__init__()
-        c_ = int(c2 * e)  # hidden channels
+        c_ = int(c2 * e)
         self.cv1 = Conv(c1, c_, 1, 1)
         self.cv2 = Conv(c1, c_, 1, 1)
-        self.cv3 = Conv(2 * c_, c2, 1)  # optional act=FReLU(c2)
-        self.m = nn.Sequential(*(Bottleneck(c_, c_, shortcut, g, e=1.0) for _ in range(n)))
+        self.cv3 = Conv(2 * c_, c2, 1)
 
+        # 🔥 Add PEA module here
+        self.pea = PEA(c_)
+
+        self.m = nn.Sequential(*(Bottleneck(c_, c_, shortcut, g, e=1.0) for _ in range(n)))
+        
     def forward(self, x):
-        """Performs forward propagation using concatenated outputs from two convolutions and a Bottleneck sequence."""
-        return self.cv3(torch.cat((self.m(self.cv1(x)), self.cv2(x)), 1))
+        y1 = self.m(self.cv1(x))
+
+        # 🔥 Apply PEA on shallow features
+        y1 = self.pea(y1)
+
+        y2 = self.cv2(x)
+        return self.cv3(torch.cat((y1, y2), 1))
 
 
 class C3x(C3):
